@@ -3,8 +3,18 @@
 //! Instead they push a `TrayMsg` onto an async-channel that the GTK main context
 //! drains on its own thread.
 
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use ksni::menu::StandardItem;
-use ksni::{Icon, MenuItem, Tray};
+use ksni::{Icon, MenuItem, OfflineReason, Tray};
+
+/// Whether a tray host (StatusNotifierWatcher) is currently showing our icon.
+/// Updated from ksni's thread; read on close to decide hide-vs-minimize.
+static ONLINE: AtomicBool = AtomicBool::new(false);
+
+pub fn is_online() -> bool {
+    ONLINE.load(Ordering::Relaxed)
+}
 
 #[derive(Debug, Clone, Copy)]
 pub enum TrayMsg {
@@ -34,6 +44,13 @@ impl Tray for AppTray {
     // Left-click the tray icon -> show the window.
     fn activate(&mut self, _x: i32, _y: i32) {
         let _ = self.tx.try_send(TrayMsg::Show);
+    }
+    fn watcher_online(&self) {
+        ONLINE.store(true, Ordering::Relaxed);
+    }
+    fn watcher_offline(&self, _reason: OfflineReason) -> bool {
+        ONLINE.store(false, Ordering::Relaxed);
+        true // keep the service alive; the host may appear later
     }
     fn menu(&self) -> Vec<MenuItem<Self>> {
         vec![
@@ -65,9 +82,13 @@ pub fn spawn(icon_name: &str) -> Option<(async_channel::Receiver<TrayMsg>, ksni:
     use ksni::blocking::TrayMethods;
     let (tx, rx) = async_channel::unbounded();
     let tray = AppTray { icon_name: icon_name.to_string(), tx };
-    match tray.spawn() {
+    // Assume SNI is available so that a tray host started (or enabled) after
+    // us still picks the icon up; watcher_offline/online track the real state.
+    ONLINE.store(true, Ordering::Relaxed);
+    match tray.assume_sni_available(true).spawn() {
         Ok(handle) => Some((rx, handle)),
         Err(e) => {
+            ONLINE.store(false, Ordering::Relaxed);
             eprintln!("tray unavailable: {e}");
             None
         }

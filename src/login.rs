@@ -10,13 +10,13 @@ use gtk4 as gtk;
 use gtk::prelude::*;
 use age::secrecy::{ExposeSecret, SecretString};
 
-use crate::store::{self, LoadError, Server};
+use crate::store::{self, Data, LoadError};
 
 /// Build and show the login window. `on_unlock` receives the loaded servers and
 /// the master password once authentication succeeds.
 pub fn show<F>(parent: &gtk::ApplicationWindow, on_unlock: F)
 where
-    F: Fn(Vec<Server>, SecretString) + 'static,
+    F: Fn(Data, SecretString) + 'static,
 {
     let on_unlock = Rc::new(on_unlock);
     let first_run = !store::store_exists();
@@ -110,16 +110,16 @@ where
             if first_run {
                 // No file yet: this password becomes the master password.
                 store::record_success();
-                let _ = store::save(&[], &secret);
+                let _ = store::save(&[], &Default::default(), &secret);
                 win.close();
-                on_unlock(Vec::new(), secret);
+                on_unlock(Data::default(), secret);
                 return;
             }
             match store::load(&secret) {
-                Ok(servers) => {
+                Ok(data) => {
                     store::record_success();
                     win.close();
-                    on_unlock(servers, secret);
+                    on_unlock(data, secret);
                 }
                 Err(LoadError::WrongPassword) => {
                     let locked = store::record_failure();

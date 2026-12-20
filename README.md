@@ -14,6 +14,10 @@ grouped hosts, and an embedded terminal.
   agent/keys.
 - **Embedded terminal** with `Ctrl+Shift+C` / `Ctrl+Shift+V` copy-paste and a
   right-click menu.
+- **Import from Ásbrú** — *Options → Import from Ásbrú…* reads a
+  `pac_export.yml` export: SSH connections come in with their folder tree as
+  groups, port, user, password or key file. Non-SSH entries (SFTP, RDP, …) and
+  exact duplicates are skipped.
 - Right-click a server to **Edit / Delete**; **Options** and **Help** menus.
 
 ## Project structure
@@ -28,6 +32,7 @@ SimpleSSHManager/
 └── src/
     ├── main.rs       # app entry, main window, sidebar, menus, terminal tabs
     ├── login.rs      # master-password gate + lockout dialog
+    ├── asbru.rs      # Ásbrú pac_export.yml importer (+ tests)
     ├── store.rs      # encrypted load/save, Server model, lockout state (+ tests)
     └── center.rs     # X11 window centering (no-op on Wayland)
 ```
