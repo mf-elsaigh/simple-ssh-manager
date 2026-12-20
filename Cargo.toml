@@ -1,6 +1,6 @@
 [package]
 name = "simple-ssh-manager"
-version = "0.4.4"
+version = "0.4.5"
 edition = "2021"
 rust-version = "1.83"
 description = "SSH connection manager with an encrypted server store and embedded terminal"
